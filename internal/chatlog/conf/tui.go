@@ -20,6 +20,7 @@ type ProcessConfig struct {
 	ImgKey      string `mapstructure:"img_key" json:"img_key"`
 	WorkDir     string `mapstructure:"work_dir" json:"work_dir"`
 	HTTPEnabled bool   `mapstructure:"http_enabled" json:"http_enabled"`
+	AutoDecrypt bool   `mapstructure:"auto_decrypt" json:"auto_decrypt"`
 	HTTPAddr    string `mapstructure:"http_addr" json:"http_addr"`
 	LastTime    int64  `mapstructure:"last_time" json:"last_time"`
 	Files       []File `mapstructure:"files" json:"files"`

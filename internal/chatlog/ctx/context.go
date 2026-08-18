@@ -100,6 +100,7 @@ func (c *Context) SwitchHistory(account string) {
 		c.DataDir = history.DataDir
 		c.WorkDir = history.WorkDir
 		c.HTTPEnabled = history.HTTPEnabled
+		c.AutoDecrypt = history.AutoDecrypt
 		c.HTTPAddr = history.HTTPAddr
 	} else {
 		c.Account = ""
@@ -111,6 +112,7 @@ func (c *Context) SwitchHistory(account string) {
 		c.DataDir = ""
 		c.WorkDir = ""
 		c.HTTPEnabled = false
+		c.AutoDecrypt = false
 		c.HTTPAddr = ""
 	}
 }
@@ -261,6 +263,7 @@ func (c *Context) UpdateConfig() {
 		ImgKey:      c.ImgKey,
 		WorkDir:     c.WorkDir,
 		HTTPEnabled: c.HTTPEnabled,
+		AutoDecrypt: c.AutoDecrypt,
 		HTTPAddr:    c.HTTPAddr,
 	}
 

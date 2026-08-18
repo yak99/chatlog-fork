@@ -62,6 +62,13 @@ func (m *Manager) Run(configPath string) error {
 			m.StopService()
 		}
 	}
+	if m.ctx.AutoDecrypt {
+		// 恢复上次保存的自动解密状态
+		if err := m.StartAutoDecrypt(); err != nil {
+			log.Info().Err(err).Msg("自动解密启动失败")
+			m.ctx.SetAutoDecrypt(false)
+		}
+	}
 	// 启动终端UI
 	m.app = NewApp(m.ctx, m)
 	m.app.Run() // 阻塞
@@ -70,7 +77,8 @@ func (m *Manager) Run(configPath string) error {
 
 func (m *Manager) Switch(info *iwechat.Account, history string) error {
 	if m.ctx.AutoDecrypt {
-		if err := m.StopAutoDecrypt(); err != nil {
+		// 切换账号时只停止运行中的监听，不修改原账号保存的开关状态
+		if err := m.stopAutoDecrypt(); err != nil {
 			return err
 		}
 	}
@@ -90,6 +98,13 @@ func (m *Manager) Switch(info *iwechat.Account, history string) error {
 		if err := m.StartService(); err != nil {
 			log.Info().Err(err).Msg("启动服务失败")
 			m.StopService()
+		}
+	}
+	if m.ctx.AutoDecrypt {
+		// 恢复目标账号保存的自动解密状态
+		if err := m.StartAutoDecrypt(); err != nil {
+			log.Info().Err(err).Msg("自动解密启动失败")
+			m.ctx.SetAutoDecrypt(false)
 		}
 	}
 	return nil
@@ -215,12 +230,18 @@ func (m *Manager) StartAutoDecrypt() error {
 }
 
 func (m *Manager) StopAutoDecrypt() error {
-	if err := m.wechat.StopAutoDecrypt(); err != nil {
+	if err := m.stopAutoDecrypt(); err != nil {
 		return err
 	}
 
 	m.ctx.SetAutoDecrypt(false)
 	return nil
+}
+
+// stopAutoDecrypt 仅停止自动解密监听，不修改持久化开关状态。
+// 账号切换时使用该方法，以便切回账号后恢复原有设置。
+func (m *Manager) stopAutoDecrypt() error {
+	return m.wechat.StopAutoDecrypt()
 }
 
 func (m *Manager) RefreshSession() error {
