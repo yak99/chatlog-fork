@@ -27,6 +27,7 @@ const (
 	Session = "session"
 	Media   = "media"
 	Voice   = "voice"
+	Sns     = "sns"
 )
 
 var Groups = []*dbm.Group{
@@ -53,6 +54,11 @@ var Groups = []*dbm.Group{
 	{
 		Name:      Voice,
 		Pattern:   `^media_([0-9]?[0-9])?\.db$`,
+		BlackList: []string{},
+	},
+	{
+		Name:      Sns,
+		Pattern:   `^sns\.db$`,
 		BlackList: []string{},
 	},
 }
@@ -361,6 +367,53 @@ func (ds *DataSource) GetMessages(ctx context.Context, startTime, endTime time.T
 	}
 
 	return filteredMessages, nil
+}
+
+// GetMoments 获取微信 4.x 的朋友圈时间线记录。
+func (ds *DataSource) GetMoments(ctx context.Context, startTime, endTime time.Time) ([]*model.Moment, error) {
+	db, err := ds.dbm.GetDB(Sns)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT tid, user_name, content
+		FROM SnsTimeLine
+		ORDER BY tid DESC
+	`)
+	if err != nil {
+		return nil, errors.QueryFailed("SnsTimeLine", err)
+	}
+	defer rows.Close()
+
+	moments := make([]*model.Moment, 0)
+	for rows.Next() {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var tid int64
+		var userName, content string
+		if err := rows.Scan(&tid, &userName, &content); err != nil {
+			return nil, errors.ScanRowFailed(err)
+		}
+		moment, err := model.ParseMomentXML(tid, userName, content)
+		if err != nil {
+			log.Debug().Err(err).Int64("tid", tid).Msg("parse sns timeline failed")
+			continue
+		}
+		if moment.Time.IsZero() || moment.Time.Before(startTime) || moment.Time.After(endTime) {
+			continue
+		}
+		moments = append(moments, moment)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.QueryFailed("SnsTimeLine", err)
+	}
+
+	sort.SliceStable(moments, func(i, j int) bool {
+		return moments[i].Time.After(moments[j].Time)
+	})
+	return moments, nil
 }
 
 // 联系人

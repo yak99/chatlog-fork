@@ -91,6 +91,10 @@ func (s *Service) GetMessages(start, end time.Time, talker string, sender string
 	return s.db.GetMessages(start, end, talker, sender, keyword, limit, offset)
 }
 
+func (s *Service) GetMoments(start, end time.Time, user, keyword string, limit, offset int) (*wechatdb.GetMomentsResp, error) {
+	return s.db.GetMoments(start, end, user, keyword, limit, offset)
+}
+
 func (s *Service) GetContacts(key string, limit, offset int) (*wechatdb.GetContactsResp, error) {
 	return s.db.GetContacts(key, limit, offset)
 }

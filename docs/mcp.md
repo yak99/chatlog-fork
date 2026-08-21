@@ -5,6 +5,7 @@
   - [目录](#目录)
   - [前期准备](#前期准备)
     - [mcp-proxy](#mcp-proxy)
+  - [可用工具](#可用工具)
   - [ChatWise](#chatwise)
   - [Cherry Studio](#cherry-studio)
   - [Claude Desktop](#claude-desktop)
@@ -14,6 +15,20 @@
 ## 前期准备
 
 运行 `chatlog`，完成数据解密并开启 HTTP 服务
+
+## 可用工具
+
+- `query_chat_log`：查询私聊和群聊记录。
+- `query_contact`：查询联系人。
+- `query_chat_room`：查询群聊。
+- `query_recent_chat`：查询最近会话。
+- `query_moments`：查询朋友圈时间线记录，仅支持微信 4.x。参数：
+  - `time`：日期、日期范围、`last-30d`、`this-month` 或 `all`；默认 `last-30d`。
+  - `user`：发布者微信 ID、备注名或昵称，可选。
+  - `keyword`：朋友圈正文、分享信息或评论关键词，可选。
+  - `limit`：返回数量，默认 `50`，最大 `200`。
+  - `offset`：分页偏移量，默认 `0`。
+- `current_time`：获取本地当前时间。
 
 ### mcp-proxy
 如果遇到不支持 `SSE` 的客户端，可以尝试使用 `mcp-proxy` 将 `stdio` 的请求转换为 `SSE`。  
@@ -148,4 +163,3 @@ which mcp-proxy
 4. 测试功能是否正常
 
 ![monica-2](https://github.com/user-attachments/assets/054e0a30-428a-48a6-9f31-d2596fb8f743)
-

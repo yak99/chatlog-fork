@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -223,6 +223,7 @@
 
       .tab-container {
         display: flex;
+        flex-wrap: wrap;
         margin-bottom: 20px;
         border-bottom: 1px solid #e0e0e0;
       }
@@ -333,7 +334,7 @@
         <h1>🎉 恭喜！Chatlog 服务已成功启动</h1>
         <p>
           Chatlog 是一个帮助你轻松使用自己聊天数据的工具，现在你可以通过 HTTP
-          API 访问你的聊天记录、联系人和群聊信息。
+          API 访问你的聊天记录、朋友圈、联系人和群聊信息。
         </p>
       </div>
 
@@ -346,6 +347,72 @@
             <div class="tab" data-tab="chatroom">群聊</div>
             <div class="tab" data-tab="contact">联系人</div>
             <div class="tab" data-tab="chatlog">聊天记录</div>
+            <div class="tab" data-tab="moments">朋友圈消息记录</div>
+          </div>
+
+          <!-- 朋友圈查询表单 -->
+          <div class="tab-content" id="moments-tab">
+            <div class="api-description">
+              <p>
+                查询朋友圈时间线记录，可按发布时间、发布者和正文关键词过滤。<span
+                  class="badge"
+                  >GET /api/v1/moments</span
+                >
+              </p>
+            </div>
+            <div class="form-group">
+              <label for="moments-time"
+                >时间范围：<span class="optional-param">默认最近 30 天</span></label
+              >
+              <input
+                type="text"
+                id="moments-time"
+                value="last-30d"
+                placeholder="例如：2026-08-13、last-30d、this-month 或 all"
+              />
+            </div>
+            <div class="form-group">
+              <label for="moments-user"
+                >发布者：<span class="optional-param">可选</span></label
+              >
+              <input
+                type="text"
+                id="moments-user"
+                placeholder="微信 ID、备注名或昵称"
+              />
+            </div>
+            <div class="form-group">
+              <label for="moments-keyword"
+                >关键词：<span class="optional-param">可选</span></label
+              >
+              <input
+                type="text"
+                id="moments-keyword"
+                placeholder="搜索正文、分享标题、链接或评论"
+              />
+            </div>
+            <div class="form-group">
+              <label for="moments-limit"
+                >返回数量：<span class="optional-param">最多 200</span></label
+              >
+              <input type="number" id="moments-limit" value="50" min="1" max="200" />
+            </div>
+            <div class="form-group">
+              <label for="moments-offset"
+                >偏移量：<span class="optional-param">可选</span></label
+              >
+              <input type="number" id="moments-offset" value="0" min="0" />
+            </div>
+            <div class="form-group">
+              <label for="moments-format"
+                >输出格式：<span class="optional-param">可选</span></label
+              >
+              <select id="moments-format">
+                <option value="json">JSON</option>
+                <option value="text">纯文本</option>
+                <option value="csv">CSV</option>
+              </select>
+            </div>
           </div>
 
           <!-- 会话查询表单 -->
@@ -646,6 +713,29 @@
                 if (format) params.append("format", format);
                 break;
 
+              case "moments":
+                url += "moments";
+                const momentsTime =
+                  document.getElementById("moments-time").value;
+                const momentsUser =
+                  document.getElementById("moments-user").value;
+                const momentsKeyword =
+                  document.getElementById("moments-keyword").value;
+                const momentsLimit =
+                  document.getElementById("moments-limit").value;
+                const momentsOffset =
+                  document.getElementById("moments-offset").value;
+                const momentsFormat =
+                  document.getElementById("moments-format").value;
+
+                if (momentsTime) params.append("time", momentsTime);
+                if (momentsUser) params.append("user", momentsUser);
+                if (momentsKeyword) params.append("keyword", momentsKeyword);
+                if (momentsLimit) params.append("limit", momentsLimit);
+                if (momentsOffset) params.append("offset", momentsOffset);
+                if (momentsFormat) params.append("format", momentsFormat);
+                break;
+
               case "contact":
                 url += "contact";
                 const contactKeyword =
@@ -706,11 +796,11 @@
             if (contentType && contentType.includes("application/json")) {
               // 如果是JSON，格式化显示
               result = await response.json();
-              resultContainer.innerHTML = JSON.stringify(result, null, 2);
+              resultContainer.textContent = JSON.stringify(result, null, 2);
             } else {
               // 其他格式直接显示文本
               result = await response.text();
-              resultContainer.innerHTML = result;
+              resultContainer.textContent = result;
             }
           } catch (error) {
             resultContainer.innerHTML = "";

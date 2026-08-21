@@ -23,6 +23,7 @@ func (s *Service) initMCPServer() {
 	s.mcpServer.AddTool(ChatRoomTool, s.handleMCPChatRoom)
 	s.mcpServer.AddTool(RecentChatTool, s.handleMCPRecentChat)
 	s.mcpServer.AddTool(ChatLogTool, s.handleMCPChatLog)
+	s.mcpServer.AddTool(MomentsTool, s.handleMCPMoments)
 	s.mcpServer.AddTool(CurrentTimeTool, s.handleMCPCurrentTime)
 	s.mcpSSEServer = server.NewSSEServer(s.mcpServer)
 	s.mcpStreamableServer = server.NewStreamableHTTPServer(s.mcpServer)
@@ -154,6 +155,16 @@ var CurrentTimeTool = mcp.NewTool(
 注意：此工具不需要任何输入参数，直接调用即可获取当前时间。`),
 )
 
+var MomentsTool = mcp.NewTool(
+	"query_moments",
+	mcp.WithDescription(`查询朋友圈时间线记录。可按时间范围、发布者和关键词过滤，返回朋友圈正文、分享链接、媒体数量、点赞和评论。仅支持微信 4.x 数据库。`),
+	mcp.WithString("time", mcp.Description(`时间范围，支持 YYYY-MM-DD、YYYY-MM-DD~YYYY-MM-DD、last-30d、this-month、all；省略时默认 last-30d。`)),
+	mcp.WithString("user", mcp.Description("发布者，可使用微信 ID、备注名或昵称。")),
+	mcp.WithString("keyword", mcp.Description("搜索朋友圈正文、分享标题、描述、链接和评论内容中的关键词。")),
+	mcp.WithNumber("limit", mcp.Description("返回数量，默认 50，最大 200。"), mcp.DefaultNumber(50), mcp.Min(1), mcp.Max(200)),
+	mcp.WithNumber("offset", mcp.Description("分页偏移量，默认 0。"), mcp.DefaultNumber(0), mcp.Min(0)),
+)
+
 type ContactRequest struct {
 	Keyword string `json:"keyword"`
 	Limit   int    `json:"limit"`
@@ -266,6 +277,50 @@ type ChatLogRequest struct {
 	Limit   int    `form:"limit"`
 	Offset  int    `form:"offset"`
 	Format  string `form:"format"`
+}
+
+type MomentsRequest struct {
+	Time    string `json:"time"`
+	User    string `json:"user"`
+	Keyword string `json:"keyword"`
+	Limit   int    `json:"limit"`
+	Offset  int    `json:"offset"`
+}
+
+func (s *Service) handleMCPMoments(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var req MomentsRequest
+	if err := request.BindArguments(&req); err != nil {
+		return errors.ErrMCPTool(err), nil
+	}
+	if req.Time == "" {
+		req.Time = "last-30d"
+	}
+	start, end, ok := util.TimeRangeOf(req.Time)
+	if !ok {
+		return errors.ErrMCPTool(errors.InvalidArg("time")), nil
+	}
+	if req.Limit <= 0 {
+		req.Limit = 50
+	}
+	if req.Limit > 200 {
+		req.Limit = 200
+	}
+	if req.Offset < 0 {
+		req.Offset = 0
+	}
+	data, err := s.db.GetMoments(start, end, req.User, req.Keyword, req.Limit, req.Offset)
+	if err != nil {
+		return errors.ErrMCPTool(err), nil
+	}
+	buf := &bytes.Buffer{}
+	if len(data.Items) == 0 {
+		buf.WriteString("未找到符合查询条件的朋友圈记录")
+	}
+	for _, moment := range data.Items {
+		buf.WriteString(moment.PlainText())
+		buf.WriteString("\n\n")
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{mcp.TextContent{Type: "text", Text: strings.TrimSpace(buf.String())}}}, nil
 }
 
 func (s *Service) handleMCPChatLog(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {

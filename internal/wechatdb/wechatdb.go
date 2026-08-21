@@ -70,6 +70,18 @@ func (w *DB) GetMessages(start, end time.Time, talker string, sender string, key
 	return messages, nil
 }
 
+type GetMomentsResp struct {
+	Items []*model.Moment `json:"items"`
+}
+
+func (w *DB) GetMoments(start, end time.Time, user, keyword string, limit, offset int) (*GetMomentsResp, error) {
+	moments, err := w.repo.GetMoments(context.Background(), start, end, user, keyword, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	return &GetMomentsResp{Items: moments}, nil
+}
+
 type GetContactsResp struct {
 	Items []*model.Contact `json:"items"`
 }

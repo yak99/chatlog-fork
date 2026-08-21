@@ -21,6 +21,7 @@ _聊天记录工具，帮助大家轻松使用自己的聊天数据_
 - 支持获取数据与图片密钥 (Windows < 4.0.3.36 / macOS < 4.0.3.80)
 - 支持图片、语音等多媒体数据解密，支持 wxgf 格式解析
 - 支持自动解密数据库，并提供新消息 Webhook 回调
+- Windows 微信 4.x 自动解密支持 SQLCipher WAL：校验最后有效提交并把 `.db-wal` 增量合并到明文库
 - 提供 Terminal UI 界面，同时支持命令行工具和 Docker 镜像部署
 - 提供 HTTP API 服务，可轻松查询聊天记录、联系人、群聊、最近会话等信息
 - 支持 MCP Streamable HTTP 协议，可与 AI 助手无缝集成
@@ -92,6 +93,12 @@ chatlog decrypt
 # 启动 HTTP 服务
 chatlog server
 ```
+
+### WAL 增量解密（Windows 微信 4.x）
+
+自动解密会同时监控 `.db` 和 `.db-wal`。处理 WAL 时会校验文件头、盐值、SQLite
+累计校验和以及 SQLCipher 页面 HMAC，只应用最后一个有效提交帧之前的数据；任一校验
+失败时保留原有明文数据库，不会用不完整的临时文件覆盖。
 
 ### Docker 部署
 
@@ -194,6 +201,24 @@ GET /api/v1/chatlog?time=2023-01-01&talker=wxid_xxx
 - `limit`: 返回记录数量
 - `offset`: 分页偏移量
 - `format`: 输出格式，支持 `json`、`csv` 或纯文本
+
+### 朋友圈消息记录查询（微信 4.x）
+
+```
+GET /api/v1/moments?time=last-30d&user=昵称&keyword=关键词&limit=50&format=json
+```
+
+参数说明：
+- `time`: 时间范围，可使用日期、日期范围、`last-30d`、`this-month` 或 `all`；默认 `last-30d`
+- `user`: 发布者微信 ID、备注名或昵称，可选
+- `keyword`: 搜索正文、分享标题、描述、链接和评论内容，可选
+- `limit`: 返回记录数量，默认 `50`，最大 `200`
+- `offset`: 分页偏移量，默认 `0`
+- `format`: 输出格式，支持 `json`、`csv` 或纯文本
+
+返回内容包括发布时间、发布者、正文、分享链接、媒体、位置、点赞和评论。朋友圈接口
+读取已解密的 `db_storage/sns/sns.db`，目前仅支持微信 4.x。Windows 微信 4.x 的
+`sns.db-wal` 已由自动解密流程原生校验并合并。
 
 ### 其他 API 接口
 

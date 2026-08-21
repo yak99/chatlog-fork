@@ -3,7 +3,9 @@ package windows
 import (
 	"context"
 	"crypto/sha512"
+	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"hash"
 	"io"
 	"os"
@@ -163,6 +165,73 @@ func (d *V4Decryptor) Decrypt(ctx context.Context, dbfile string, hexKey string,
 	}
 
 	return nil
+}
+
+// ApplyWAL 验证、解密并应用最后一个有效提交帧之前的 WAL 页面。
+func (d *V4Decryptor) ApplyWAL(ctx context.Context, dbfile string, walData []byte, hexKey string, output *os.File) (int, error) {
+	key, err := hex.DecodeString(hexKey)
+	if err != nil {
+		return 0, errors.DecodeKeyFailed(err)
+	}
+	dbInfo, err := common.OpenDBFile(dbfile, d.pageSize)
+	if err != nil {
+		return 0, err
+	}
+	if !d.Validate(dbInfo.FirstPage, key) {
+		return 0, errors.ErrDecryptIncorrectKey
+	}
+	snapshot, err := common.ParseCommittedWAL(walData, d.pageSize)
+	if err != nil {
+		return 0, err
+	}
+	if len(snapshot.Frames) == 0 {
+		return 0, nil
+	}
+
+	encKey, macKey := d.deriveKeys(key, dbInfo.Salt)
+	for _, frame := range snapshot.Frames {
+		select {
+		case <-ctx.Done():
+			return 0, errors.ErrDecryptOperationCanceled
+		default:
+		}
+		plain, err := common.DecryptPage(
+			frame.Data,
+			encKey,
+			macKey,
+			int64(frame.PageNumber-1),
+			d.hashFunc,
+			d.hmacSize,
+			d.reserve,
+			d.pageSize,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("decrypt WAL page %d: %w", frame.PageNumber, err)
+		}
+		if frame.PageNumber == 1 {
+			plain = append([]byte(common.SQLiteHeader), plain...)
+		}
+		if len(plain) != d.pageSize {
+			return 0, fmt.Errorf("decrypted WAL page %d has invalid size %d", frame.PageNumber, len(plain))
+		}
+		if _, err := output.WriteAt(plain, int64(frame.PageNumber-1)*int64(d.pageSize)); err != nil {
+			return 0, err
+		}
+	}
+
+	databaseBytes := int64(snapshot.DatabaseSize) * int64(d.pageSize)
+	if err := output.Truncate(databaseBytes); err != nil {
+		return 0, err
+	}
+	var databaseSize [4]byte
+	binary.BigEndian.PutUint32(databaseSize[:], snapshot.DatabaseSize)
+	if _, err := output.WriteAt(databaseSize[:], 28); err != nil {
+		return 0, err
+	}
+	if err := output.Sync(); err != nil {
+		return 0, err
+	}
+	return len(snapshot.Frames), nil
 }
 
 // GetPageSize 返回页面大小

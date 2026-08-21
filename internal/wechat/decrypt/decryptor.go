@@ -3,6 +3,7 @@ package decrypt
 import (
 	"context"
 	"io"
+	"os"
 
 	"github.com/sjzar/chatlog/internal/errors"
 	"github.com/sjzar/chatlog/internal/wechat/decrypt/darwin"
@@ -28,6 +29,11 @@ type Decryptor interface {
 
 	// GetVersion 返回解密器版本
 	GetVersion() string
+}
+
+// WALDecryptor 是支持把加密 WAL 合并进明文数据库的可选能力。
+type WALDecryptor interface {
+	ApplyWAL(ctx context.Context, dbfile string, walData []byte, key string, output *os.File) (int, error)
 }
 
 // NewDecryptor 创建一个新的解密器

@@ -49,6 +49,10 @@ func MediaTypeUnsupported(_type string) *Error {
 	return Newf(nil, http.StatusBadRequest, "unsupported media type: %s", _type).WithStack()
 }
 
+func MomentsUnsupported() *Error {
+	return New(nil, http.StatusBadRequest, "moments are only supported for WeChat 4.x").WithStack()
+}
+
 func ChatRoomNotFound(key string) *Error {
 	return Newf(nil, http.StatusNotFound, "chat room not found: %s", key).WithStack()
 }

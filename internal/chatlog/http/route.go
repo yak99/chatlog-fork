@@ -56,6 +56,7 @@ func (s *Service) initAPIRouter() {
 	api := s.router.Group("/api/v1", s.checkDBStateMiddleware())
 	{
 		api.GET("/chatlog", s.handleChatlog)
+		api.GET("/moments", s.handleMoments)
 		api.GET("/contact", s.handleContacts)
 		api.GET("/chatroom", s.handleChatRooms)
 		api.GET("/session", s.handleSessions)
@@ -84,6 +85,68 @@ func (s *Service) NoRoute(c *gin.Context) {
 	default:
 		c.Header("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate, value")
 		c.Redirect(http.StatusFound, "/")
+	}
+}
+
+func (s *Service) handleMoments(c *gin.Context) {
+	q := struct {
+		Time    string `form:"time"`
+		User    string `form:"user"`
+		Keyword string `form:"keyword"`
+		Limit   int    `form:"limit"`
+		Offset  int    `form:"offset"`
+		Format  string `form:"format"`
+	}{}
+	if err := c.BindQuery(&q); err != nil {
+		errors.Err(c, err)
+		return
+	}
+	if q.Time == "" {
+		q.Time = "last-30d"
+	}
+	start, end, ok := util.TimeRangeOf(q.Time)
+	if !ok {
+		errors.Err(c, errors.InvalidArg("time"))
+		return
+	}
+	if q.Limit <= 0 {
+		q.Limit = 50
+	}
+	if q.Limit > 200 {
+		q.Limit = 200
+	}
+	if q.Offset < 0 {
+		q.Offset = 0
+	}
+
+	data, err := s.db.GetMoments(start, end, q.User, q.Keyword, q.Limit, q.Offset)
+	if err != nil {
+		errors.Err(c, err)
+		return
+	}
+
+	switch strings.ToLower(q.Format) {
+	case "csv":
+		c.Writer.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		c.Writer.Header().Set("Content-Disposition", "attachment; filename=moments.csv")
+		writer := csv.NewWriter(c.Writer)
+		_ = writer.Write([]string{"Time", "UserName", "NickName", "Content", "Title", "Link", "MediaCount", "LikeCount", "CommentCount"})
+		for _, moment := range data.Items {
+			_ = writer.Write(moment.CSV())
+		}
+		writer.Flush()
+	case "json":
+		c.JSON(http.StatusOK, data)
+	default:
+		c.Writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		if len(data.Items) == 0 {
+			_, _ = c.Writer.WriteString("未找到符合查询条件的朋友圈记录")
+			return
+		}
+		for _, moment := range data.Items {
+			_, _ = c.Writer.WriteString(moment.PlainText())
+			_, _ = c.Writer.WriteString("\n\n")
+		}
 	}
 }
 
